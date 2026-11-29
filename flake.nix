@@ -45,6 +45,14 @@
     in
     rec {
       legacyPackages = forAllSystems (pkgs: pkgs);
+      packages = forAllSystems (pkgs: {
+        dotfiles = pkgs.buildEnv {
+          name = "dotfiles";
+          paths =
+            pkgs.callPackage ./nix/homies/common-packages.nix { }
+            ++ pkgs.callPackage ./nix/homies/nixenv-packages.nix { };
+        };
+      });
       nixosConfigurations = import ./nix/nixos-configurations.nix {
         inherit nixos-hardware;
         nixosSystem = nixpkgs.lib.nixosSystem;

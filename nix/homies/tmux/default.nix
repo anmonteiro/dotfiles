@@ -3,7 +3,6 @@
   stdenv,
   tmux,
   fetchFromGitHub,
-  fetchpatch,
   ncurses,
   jemalloc,
   python3,
@@ -20,16 +19,10 @@ let
     src = fetchFromGitHub {
       owner = "tmux";
       repo = "tmux";
-      rev = "a73616d781f2af13085691c741cfb0780d365328";
-      hash = "sha256-wYK44WiFo6l1RJxVPDZoR1A5jTVDwxueVaJegYsz1mE=";
+      rev = "69ca9d507cbc13ef6e1cc413bf9bff91067afc67";
+      hash = "sha256-gVDk3vZEAC8PlIrBy0CaX1MIVZuP+4NkXM4iISljm1U=";
     };
     patches = (old.patches or [ ]) ++ [
-      (fetchpatch {
-        name = "tmux-osc7501.patch";
-        # https://github.com/tmux/tmux/pull/5830
-        url = "https://github.com/tmux/tmux/compare/a73616d781f2af13085691c741cfb0780d365328...63dcc50c751c6a48c442ee16e99e6b309a02616f.diff";
-        hash = "sha256-Zyh/FBaofxTpfmLpCb8YuXYCqLB92Cn1khzool0XOOg=";
-      })
       ./osc7501-hook.patch
     ];
     buildInputs = (old.buildInputs or [ ]) ++ lib.optional stdenv.hostPlatform.isDarwin jemalloc;

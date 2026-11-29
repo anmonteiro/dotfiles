@@ -10,6 +10,7 @@
 
 ## Working with Git
 
+- When creating new Git worktrees, use `git cow add` (e.g. `git cow add -b branch-name ../worktree-name`) to reuse build caches via copy-on-write. Keep worktrees on the same APFS volume as the source checkout. Repositories with submodules automatically fall back to ordinary Git worktrees.
 - When opening Pull Requests, don't add verbose descriptions. State only the purpose of the change, and whether it relates to other work (referencing other PRs, issues, commits, etc)
 - When opening Pull requests, always include the Codex session UUID in the PR description, but only the UUID without further context
 - When working in the dune project, always commit with sign-off

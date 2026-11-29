@@ -697,6 +697,9 @@ ppr() {
 
 alias vim=nvim
 alias ls=eza
+alias tree='eza --tree'
+alias treeg='eza --tree --git-ignore'
+alias treed='eza --tree --git-ignore --only-dirs'
 alias cat=bat
 
 export PATH="$HOME/bin:$PATH"
