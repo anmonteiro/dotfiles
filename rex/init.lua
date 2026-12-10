@@ -1,12 +1,13 @@
 -- Match the active tmux configuration: Ctrl+A prefix and one-based tabs.
 -- Reload with Rex's Reload Config action or `rex config reload`.
--- Rex has no tmux buffer picker or preset-layout cycle.
--- Those keys are intentionally unassigned.
+-- See README.md for the shortcut audit and remaining differences from tmux.
 
 local prefix = "ctrl+a>"
 local function bind(key, action, args)
   rex.bind(prefix .. key, action, args)
 end
+
+require("tmux").setup()
 
 -- Press Ctrl+A twice to send Ctrl+A to the terminal.
 bind("ctrl+a", "pane.send_key", { key = "ctrl+a" })
@@ -36,6 +37,9 @@ bind("c", "client.tab.new")
 bind("n", "client.tab.next")
 bind("p", "client.tab.previous")
 bind("l", "tmux_last_tab")
+bind("'", "tmux_goto_tab")
+bind(".", "tmux_move_tab")
+bind("w", "pane.go_to")
 bind(",", "client.tab.rename")
 bind("shift+7", "client.tab.close") -- &
 for index = 1, 9 do
@@ -46,6 +50,7 @@ rex.bind("alt+p", "client.tab.previous")
 
 -- Native copy mode uses vi motions, v/V/Ctrl+V selections, and /? search.
 bind("[", "pane.copy_mode.enter")
+bind("pageup", "tmux_copy_page_up")
 bind("]", "pane.paste")
 -- Match copy-selection in tmux: y copies without leaving copy mode.
 rex.bind("copy/y", "pane.copy")
@@ -54,6 +59,12 @@ rex.bind("copy/ctrl+c", "pane.copy_mode.exit")
 rex.bind("copy/ctrl+j", "pane.copy_mode.yank")
 rex.bind("copy/backspace", "pane.copy_mode.move", { to = "left" })
 rex.bind("copy/ctrl+h", "pane.copy_mode.move", { to = "left" })
+rex.bind("copy/shift+j", "pane.copy_mode.move", { to = "scroll_down" })
+rex.bind("copy/shift+k", "pane.copy_mode.move", { to = "scroll_up" })
+rex.bind("copy/ctrl+down", "pane.copy_mode.move", { to = "scroll_down" })
+rex.bind("copy/ctrl+up", "pane.copy_mode.move", { to = "scroll_up" })
+rex.bind("copy/ctrl+[", "pane.copy_mode.exit")
+rex.bind("copy/alt+\\", "tmux_last_pane")
 
 -- Splits: custom | and -, plus tmux's default % and ".
 -- Rex spells shifted symbols using the unshifted key on a US keyboard.
@@ -64,6 +75,15 @@ bind("shift+'", "pane.split", { direction = "down" }) -- "
 bind("z", "pane.zoom")
 bind("x", "pane.close")
 bind("o", "pane.focus_next")
+bind("ctrl+o", "tmux_rotate_panes")
+bind("alt+o", "tmux_rotate_panes", { reverse = true })
+bind(";", "tmux_last_pane")
+bind("shift+[", "tmux_swap_pane", { direction = "previous" }) -- {
+bind("shift+]", "tmux_swap_pane", { direction = "next" }) -- }
+bind("q", "tmux_choose_pane")
+bind("shift+t", "pane.rename")
+bind("shift+2", "pane.float") -- @
+bind("shift+8", "pane.new_floating") -- *
 bind("shift+1", "pane.move_to_new_tab") -- !
 bind("shift+e", "pane.balance")
 
@@ -109,11 +129,15 @@ rex.action {
     -- If process detection fails, preserve the terminal's key handling.
     if vim_focused() ~= false then
       rex.client.queue("pane.send_key", { key = args.key })
+    elseif args.direction == "last" then
+      local _, err = rex.invoke("tmux_last_pane")
+      if err then error(err, 0) end
     else
       focus_pane(ctx, args)
     end
   end,
 }
+rex.bind("ctrl+\\", "tmux_navigate", { direction = "last", key = "ctrl+\\" })
 
 for _, entry in ipairs({
   { "h", "left" }, { "j", "down" },
@@ -157,4 +181,7 @@ bind("shift+9", "session.previous") -- (
 bind("shift+0", "session.next") -- )
 bind("shift+4", "session.rename") -- $
 bind("shift+;", "client.palette.toggle") -- :
+bind("shift+c", "client.settings")
+bind("shift+/", "tmux_show_keys") -- ?
+bind("/", "tmux_show_keys")
 bind("r", "client.config.reload")
