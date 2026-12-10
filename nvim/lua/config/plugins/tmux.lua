@@ -23,9 +23,9 @@ local function navigate(command, direction)
       return
     end
 
-    -- Rex resolves the current session and window from REX_BLOCK.
+    -- Share Rex's wrapping workaround; resolve the session from REX_BLOCK.
     vim.system(
-      { rex, "--autostart=false", "focus", "--wrap", direction },
+      { rex, "--autostart=false", "do", "tmux_focus_pane", "direction=" .. direction },
       { text = true, timeout = 2000 },
       vim.schedule_wrap(function(result)
         if result.code ~= 0 then

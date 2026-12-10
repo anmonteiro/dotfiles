@@ -68,6 +68,7 @@ bind("shift+1", "pane.move_to_new_tab") -- !
 bind("shift+e", "pane.balance")
 
 -- Preserve Vim's own Alt+H/J/K/L split navigation when Vim is focused.
+local focus_pane = require("navigation").focus
 local terminal = "com.superlogical.terminal"
 local vim_names = {
   vi = true, vim = true, nvim = true, lvim = true, view = true,
@@ -92,6 +93,14 @@ local function vim_focused()
 end
 
 rex.action {
+  name = "tmux_focus_pane",
+  title = "Focus Pane (Wrap at Edge)",
+  args = { direction = "string" },
+  repeats = true,
+  run = focus_pane,
+}
+
+rex.action {
   name = "tmux_navigate",
   title = "Navigate Pane (Vim Aware)",
   args = { direction = "string", key = "string" },
@@ -101,7 +110,7 @@ rex.action {
     if vim_focused() ~= false then
       rex.client.queue("pane.send_key", { key = args.key })
     else
-      rex.client.queue("pane.focus", { direction = args.direction })
+      focus_pane(ctx, args)
     end
   end,
 }
@@ -111,12 +120,12 @@ for _, entry in ipairs({
   { "k", "up" }, { "l", "right" },
 }) do
   local key, direction = entry[1], entry[2]
-  bind(direction, "pane.focus", { direction = direction })
+  bind(direction, "tmux_focus_pane", { direction = direction })
   rex.bind("alt+" .. key, "tmux_navigate", {
     direction = direction, key = "alt+" .. key,
   })
   -- Copy mode navigates panes directly, even when the pane is running Vim.
-  rex.bind("copy/alt+" .. key, "pane.focus", { direction = direction })
+  rex.bind("copy/alt+" .. key, "tmux_focus_pane", { direction = direction })
 
   -- Rex resizes by percentage, whereas tmux resizes by terminal cells.
   bind("shift+" .. key, "pane.resize", { direction = direction, amount = 5 })

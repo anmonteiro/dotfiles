@@ -34,8 +34,14 @@ Press **Ctrl+A**, then **[** to enter copy mode. Use vi motions to move,
 **Enter** copies and exits; **q** or **Esc** exits.
 Press **Ctrl+A**, then **]** to paste the clipboard.
 
-- **Alt+H/J/K/L:** switch panes in copy mode.
+- **Alt+H/J/K/L:** switch panes with wrapping, including in copy mode. Vim handles
+  its own splits first, then hands navigation back to Rex at the edge.
 - **Ctrl+A**, then **l**: toggle between the last two tabs in the current session.
+
+Pane navigation works around a Rex Server `0.1.0-preview.23` bug where moving
+down from the bottom of three stacked panes wraps to the middle pane. It uses
+native directional movement within the layout and selects the opposite edge
+when wrapping.
 
 Last-tab switching uses Rex's built-in `focus_history.reverse` API, available in
 Rex Server `0.1.0-preview.23`. An older running server must be restarted into a
