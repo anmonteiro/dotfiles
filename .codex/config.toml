@@ -10,6 +10,7 @@ personality = "pragmatic"
 
 trust_level = "trusted"
 web_search = "live"
+service_tier = "fast"
 
 [mcp_servers.github]
 command = "github-mcp-server"

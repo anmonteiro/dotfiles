@@ -5,7 +5,7 @@
 Install the profile on a new machine with Nix already installed:
 
 ```zsh
-nix profile add -j40 "path:$HOME/monorepo/dotfiles#dotfiles" &&
+nix profile add -L -j40 "path:$HOME/monorepo/dotfiles#dotfiles" &&
   exec zsh
 ```
 
@@ -13,7 +13,7 @@ After local changes or updating the flakes, upgrade and remove older generations
 and unused store paths. This also removes old rollback points:
 
 ```zsh
-nix profile upgrade -j40 dotfiles &&
+nix profile upgrade -L -j40 dotfiles &&
   nix profile wipe-history &&
   nix store gc &&
   exec zsh
@@ -32,6 +32,17 @@ git cow list
 The source and worktree must be on the same volume. Build caches are cloned
 alongside tracked files; existing worktrees are not converted. Repositories with
 submodules fall back to ordinary Git worktrees.
+
+The git-cow release is pinned in `nix/homies/git-cow/default.nix`; `nix flake
+update` does not update it. From this repository, update to the latest stable
+GitHub release, refresh its source and Cargo hashes, and build it with:
+
+```zsh
+nix run -L .#nix-update -- --flake --use-github-releases --build git-cow
+```
+
+Then run the profile upgrade and cleanup commands above to install it. Release
+updates are manual; no scheduled updater is configured.
 
 ## Symlinking to dotfiles
 

@@ -8,15 +8,15 @@
   stdenv,
 }:
 
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "git-cow";
-  version = "0.6.0";
+  version = "0.7.1";
 
   src = fetchFromGitHub {
     owner = "gabrielkoerich";
     repo = "git-cow";
-    rev = "25f2857249add4d859dea938fe53fd1a36523e4a";
-    hash = "sha256-V+phfeudzOQj6i8oH2rStvNuE5G1O6IS04nldJ2VRsc=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-1ZR852UUHD+Z3HzUWN2AUCAmAhMN6fnHiXXkuQov1QA=";
   };
 
   cargoHash = "sha256-BoZa6msqdwRjqv/RD4bMPr82jpdSyqne+Yo+hqA18iQ=";
@@ -36,4 +36,4 @@ rustPlatform.buildRustPackage {
     mainProgram = "git-cow";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

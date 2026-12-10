@@ -46,6 +46,7 @@
     rec {
       legacyPackages = forAllSystems (pkgs: pkgs);
       packages = forAllSystems (pkgs: {
+        git-cow = pkgs.callPackage ./nix/homies/git-cow { };
         dotfiles = pkgs.buildEnv {
           name = "dotfiles";
           paths =
