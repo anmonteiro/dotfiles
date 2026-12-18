@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # DevPod and EC2 Linux bootstrap. Idempotent: re-running updates the Nix
-# profile and refreshes symlinks without duplicating shell startup lines.
-# Does not install Codex or link ~/.codex.
+# profile and refreshes symlinks without duplicating shell startup lines
+# or Nix cache settings. Does not install Codex or link ~/.codex.
 
 set -euo pipefail
 
@@ -111,6 +111,118 @@ ensure_nix_conf() {
   fi
 }
 
+# Add any missing whitespace-separated tokens to the last `key = ...` line.
+# Nix uses the last assignment for a key, so earlier lines are left as-is.
+# A second run does not rewrite a line that already contains every token.
+ensure_nix_conf_tokens() {
+  local file="$1"
+  local key="$2"
+  shift 2
+  local last_nr="" line value new_value token tmp
+  mkdir -p "$(dirname "$file")"
+  touch "$file"
+
+  last_nr="$(grep -nE "^[[:space:]]*${key}[[:space:]]*=" "$file" | tail -n 1 | cut -d: -f1 || true)"
+  value=""
+  if [ -n "$last_nr" ]; then
+    line="$(sed -n "${last_nr}p" "$file")"
+    value="${line#*=}"
+    value="$(printf '%s' "$value" | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')"
+  fi
+
+  new_value="$value"
+  for token in "$@"; do
+    case " ${new_value} " in
+      *" ${token} "*) ;;
+      *)
+        if [ -n "$new_value" ]; then
+          new_value="${new_value} ${token}"
+        else
+          new_value="${token}"
+        fi
+        ;;
+    esac
+  done
+
+  if [ -n "$last_nr" ] && [ "$new_value" = "$value" ]; then
+    return 0
+  fi
+
+  tmp="$(mktemp)"
+  if [ -z "$last_nr" ]; then
+    if [ -s "$file" ]; then
+      cat "$file" >"$tmp"
+      # $(...) drops trailing newlines, so this adds a newline only when
+      # the file does not already end with one.
+      if [ -n "$(tail -c 1 "$file" || true)" ]; then
+        printf '\n' >>"$tmp"
+      fi
+    fi
+    printf '%s = %s\n' "$key" "$new_value" >>"$tmp"
+  else
+    awk -v n="$last_nr" -v repl="${key} = ${new_value}" 'NR == n { print repl; next } { print }' "$file" >"$tmp"
+  fi
+  mv "$tmp" "$file"
+}
+
+can_edit_system_nix_conf() {
+  [ -f /etc/nix/nix.conf ] || return 1
+  if [ "$(id -u)" -eq 0 ]; then
+    return 0
+  fi
+  sudo -n true 2>/dev/null
+}
+
+restart_nix_daemon_if_systemd() {
+  if ! command -v systemctl >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ ! -d /run/systemd/system ]; then
+    return 0
+  fi
+  if as_root systemctl is-active --quiet nix-daemon 2>/dev/null \
+    || as_root systemctl is-enabled --quiet nix-daemon 2>/dev/null; then
+    log "Restarting nix-daemon"
+    as_root systemctl restart nix-daemon
+  fi
+}
+
+configure_nix_caches() {
+  local url="https://anmonteiro.nix-cache.workers.dev"
+  local pubkey="ocaml.nix-cache.com-1:/xI2h2+56rwFfKyyFVbkJSeGqSIYMC/Je+7XXqGKDIY="
+  local user_conf="$HOME/.config/nix/nix.conf"
+  local user_name tmp
+
+  log "Configuring Nix binary cache ${url}"
+  ensure_nix_conf_tokens "$user_conf" extra-substituters "$url"
+  ensure_nix_conf_tokens "$user_conf" extra-trusted-public-keys "$pubkey"
+
+  if ! can_edit_system_nix_conf; then
+    if [ -f /etc/nix/nix.conf ]; then
+      log "Leaving /etc/nix/nix.conf unchanged (non-interactive sudo is unavailable)"
+    fi
+    return 0
+  fi
+
+  tmp="$(mktemp)"
+  cp /etc/nix/nix.conf "$tmp"
+  chmod u+w "$tmp"
+  ensure_nix_conf_tokens "$tmp" extra-substituters "$url"
+  ensure_nix_conf_tokens "$tmp" extra-trusted-public-keys "$pubkey"
+  user_name="${USER:-$(id -un)}"
+  if [ "$user_name" = "root" ]; then
+    ensure_nix_conf_tokens "$tmp" trusted-users root
+  else
+    ensure_nix_conf_tokens "$tmp" trusted-users root "$user_name"
+  fi
+  if ! cmp -s "$tmp" /etc/nix/nix.conf; then
+    log "Updating /etc/nix/nix.conf"
+    as_root tee /etc/nix/nix.conf >/dev/null <"$tmp"
+    restart_nix_daemon_if_systemd
+  fi
+  rm -f "$tmp"
+}
+
 nix_cmd() {
   nix --extra-experimental-features "nix-command flakes" "$@"
 }
@@ -182,6 +294,7 @@ fi
 ensure_nix_group
 load_nix_env
 ensure_nix_conf
+configure_nix_caches
 
 if ! printf '%s\n' "${NIX_CONFIG:-}" | grep -q 'experimental-features'; then
   export NIX_CONFIG="experimental-features = nix-command flakes${NIX_CONFIG:+$'\n'$NIX_CONFIG}"
@@ -212,9 +325,9 @@ ensure_zprofile
 JOBS="$(job_count)"
 log "Installing dotfiles Nix profile (max-jobs=$JOBS cores=$JOBS)"
 if profile_has_dotfiles; then
-  nix_cmd profile upgrade -L -j "$JOBS" --cores "$JOBS" 'dotfiles'
+  nix_cmd --accept-flake-config profile upgrade -L -j "$JOBS" --cores "$JOBS" 'dotfiles'
 else
-  nix_cmd profile add -L -j "$JOBS" --cores "$JOBS" "path:${SCRIPT_DIR}#dotfiles"
+  nix_cmd --accept-flake-config profile add -L -j "$JOBS" --cores "$JOBS" "path:${SCRIPT_DIR}#dotfiles"
 fi
 
 log "Linking shell and editor config"

@@ -1,6 +1,12 @@
 {
   description = "Piaf Nix Flake";
 
+  # Same public cache as this machine's nix.conf, nix-overlays, and fff-cli.
+  nixConfig = {
+    extra-substituters = "https://anmonteiro.nix-cache.workers.dev";
+    extra-trusted-public-keys = "ocaml.nix-cache.com-1:/xI2h2+56rwFfKyyFVbkJSeGqSIYMC/Je+7XXqGKDIY=";
+  };
+
   inputs = {
     nixpkgs.url = "github:anmonteiro/nix-overlays";
     nixos-hardware.url = "github:NixOS/nixos-hardware";
