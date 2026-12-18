@@ -6,13 +6,18 @@
 }:
 
 let
-  # Kitty with a custom kitty.conf baked in
-  kitty = callPackage ./kitty {
-    inherit (pkgs.darwin) autoSignDarwinBinariesHook;
-  };
+  # Kitty with a custom kitty.conf baked in. The Darwin codesign hook is not
+  # in scope on Linux; passing it only on Darwin avoids evaluating pkgs.darwin.
+  kitty = callPackage ./kitty (
+    lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+      inherit (pkgs.darwin) autoSignDarwinBinariesHook;
+    }
+  );
 
-  # Tmux with a custom tmux.conf baked in
-  tmux = callPackage ./tmux { };
+  # Tmux with a custom tmux.conf baked in. terminal-notifier is Darwin-only.
+  tmux = callPackage ./tmux {
+    terminal-notifier = if stdenv.hostPlatform.isDarwin then pkgs.terminal-notifier else null;
+  };
   # Neovim's tests belong to the unwrapped derivation. Overriding the wrapper
   # leaves pkgs.neovim.passthru.unwrapped.doCheck enabled.
   neovimUnwrappedNoChecks = pkgs.neovim-unwrapped.overrideAttrs (old: {
@@ -79,7 +84,6 @@ with pkgs;
   fd
   tree-sitter
   zshForProfile
-  terminal-notifier
 
   # Remote development
   devpod
@@ -88,6 +92,9 @@ with pkgs;
   nodejs_latest
   github-mcp-server
   bun
+]
+++ lib.optionals stdenv.hostPlatform.isDarwin [
+  terminal-notifier
 ]
 ++ [
   kitty

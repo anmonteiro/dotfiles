@@ -1,9 +1,10 @@
 {
   kitty,
+  lib,
   symlinkJoin,
   stdenv,
   makeBinaryWrapper,
-  autoSignDarwinBinariesHook,
+  autoSignDarwinBinariesHook ? null,
 }:
 
 let
@@ -14,6 +15,7 @@ symlinkJoin {
   name = "kitty";
   nativeBuildInputs = [
     makeBinaryWrapper
+  ] ++ lib.optionals (stdenv.hostPlatform.isDarwin && autoSignDarwinBinariesHook != null) [
     autoSignDarwinBinariesHook
   ];
   paths = [ kitty ];

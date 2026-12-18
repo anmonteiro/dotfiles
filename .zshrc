@@ -1,7 +1,8 @@
 # Needs to run before the line after for `zsh` to be in that PATH. For some
 # reason, Nix put its initialization in `~/.bash_profile`
 
-if [ -e /Users/anmonteiro/.nix-profile/etc/profile.d/nix.sh ]; then . /Users/anmonteiro/.nix-profile/etc/profile.d/nix.sh; fi # added by Nix installer
+if [ -e /etc/profile.d/nix.sh ]; then . /etc/profile.d/nix.sh; fi
+if [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]; then . "$HOME/.nix-profile/etc/profile.d/nix.sh"; fi # added by Nix installer
 
 source "$HOME/.nix-profile/share/zsh/zshrc"
 

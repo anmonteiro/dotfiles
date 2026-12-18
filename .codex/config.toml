@@ -28,14 +28,14 @@ args = ["--no-update-check"]
 [sandbox_workspace_write]
 network_access = true
 writable_roots = [
-  "/Users/anmonteiro/.cache",
-  "/Users/anmonteiro/.cache/pip",
-  "/Users/anmonteiro/.cache/uv",
-  "/Users/anmonteiro/.cargo",
-  "/Users/anmonteiro/.rustup",
-  "/Users/anmonteiro/.yarn",
-  "/Users/anmonteiro/.npm",
-  "/Users/anmonteiro/.local/share/pnpm",
+  "~/.cache",
+  "~/.cache/pip",
+  "~/.cache/uv",
+  "~/.cargo",
+  "~/.rustup",
+  "~/.yarn",
+  "~/.npm",
+  "~/.local/share/pnpm",
 ]
 
 [shell_environment_policy]

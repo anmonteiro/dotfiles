@@ -6,7 +6,10 @@
   ncurses,
   jemalloc,
   python3,
-  terminal-notifier,
+  # Passed explicitly by common-packages.nix. A default of null keeps
+  # callPackage from requiring the Darwin-only package on Linux; the caller
+  # also overrides it so the pkgs.terminal-notifier thunk is never forced.
+  terminal-notifier ? null,
   writeShellScript,
   replaceVars,
   symlinkJoin,
@@ -51,10 +54,20 @@ let
       runHook postCheck
     '';
   });
+  # terminal-notifier is Darwin-only (it shells out to xcodebuild). Linux gets
+  # a no-op so the notify hook still has a --notifier path and this package
+  # never evaluates the real derivation.
+  notifier =
+    if stdenv.hostPlatform.isDarwin then
+      "${terminal-notifier}/bin/terminal-notifier"
+    else
+      writeShellScript "terminal-notifier-noop" ''
+        exit 0
+      '';
   notify = writeShellScript "codex-tmux-notify" ''
     exec ${python3}/bin/python3 ${../../../.codex/notify.py} \
       --tmux ${patchedTmux}/bin/tmux \
-      --notifier ${terminal-notifier}/bin/terminal-notifier -- "$@"
+      --notifier ${notifier} -- "$@"
   '';
   findCodex = writeShellScript "tmux-find-codex" ''
     exec ${python3}/bin/python3 ${./find-codex.py} \

@@ -1,13 +1,225 @@
 #!/usr/bin/env bash
+# DevPod and EC2 Linux bootstrap. Idempotent: re-running updates the Nix
+# profile and refreshes symlinks without duplicating shell startup lines.
+# Does not install Codex or link ~/.codex.
 
-set -xeo pipefail
+set -euo pipefail
 
-cat bashrc >> ~/.bashrc
-cat bashrc >> ~/.bash_profile
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
-export PATH=$HOME/.nix-profile/bin:$PATH
-export XDG_CONFIG_HOME="$HOME"/.config
-mkdir -p "$XDG_CONFIG_HOME"
+log() {
+  printf '==> %s\n' "$*"
+}
 
-# nix-env -i -f ./nix --remove-all
+as_root() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
 
+source_if_exists() {
+  local file="$1"
+  if [ -f "$file" ]; then
+    # nix.sh references variables that may be unset.
+    set +u
+    # shellcheck disable=SC1090
+    . "$file"
+    set -u
+  fi
+}
+
+load_nix_env() {
+  source_if_exists /etc/profile.d/nix.sh
+  source_if_exists "$HOME/.nix-profile/etc/profile.d/nix.sh"
+  if [ -x /nix/var/nix/profiles/default/bin/nix ]; then
+    export PATH="/nix/var/nix/profiles/default/bin:${PATH}"
+  fi
+  if [ -x "$HOME/.nix-profile/bin/nix" ]; then
+    export PATH="$HOME/.nix-profile/bin:${PATH}"
+  fi
+}
+
+ensure_download_tools() {
+  if command -v curl >/dev/null 2>&1 && command -v xz >/dev/null 2>&1; then
+    return 0
+  fi
+  if [ "$(uname -s)" != "Linux" ]; then
+    echo "curl and xz are required to install Nix." >&2
+    exit 1
+  fi
+  if command -v apt-get >/dev/null 2>&1; then
+    log "Installing curl, ca-certificates, and xz-utils"
+    as_root apt-get update
+    as_root apt-get install -y curl ca-certificates xz-utils
+    return 0
+  fi
+  echo "curl and xz are required to install Nix, and apt-get is not available." >&2
+  exit 1
+}
+
+install_nix() {
+  ensure_download_tools
+  log "Installing Nix (multi-user daemon, non-interactive)"
+  if curl --proto '=https' --tlsv1.2 -sSfL https://nixos.org/nix/install | sh -s -- --daemon --yes; then
+    return 0
+  fi
+  log "Daemon install failed; installing Nix single-user"
+  curl --proto '=https' --tlsv1.2 -sSfL https://nixos.org/nix/install | sh -s -- --no-daemon --yes
+}
+
+ensure_nix_group() {
+  if [ -n "${DOTFILES_SETUP_REEXEC:-}" ]; then
+    return 0
+  fi
+  if [ "$(id -u)" -eq 0 ]; then
+    return 0
+  fi
+  if id -nG | grep -qw nix-users; then
+    return 0
+  fi
+  # The installer adds the group to the user, but this process does not
+  # have it until a new login. sg picks it up without a new SSH session.
+  if id -nG "${USER:-$(id -un)}" | grep -qw nix-users && command -v sg >/dev/null 2>&1; then
+    log "Re-executing under the nix-users group"
+    export DOTFILES_SETUP_REEXEC=1
+    exec sg nix-users -c "exec $(printf '%q' "$SCRIPT_DIR/setup")"
+  fi
+}
+
+ensure_nix_conf() {
+  local conf="$HOME/.config/nix/nix.conf"
+  mkdir -p "$(dirname "$conf")"
+  if [ -f "$conf" ] && grep -Eq '^[[:space:]]*experimental-features[[:space:]]*=.*nix-command' "$conf" \
+    && grep -Eq '^[[:space:]]*experimental-features[[:space:]]*=.*flakes' "$conf"; then
+    return 0
+  fi
+  if [ -f "$conf" ] && grep -Eq '^[[:space:]]*experimental-features[[:space:]]*=' "$conf"; then
+    local tmp
+    tmp="$(mktemp)"
+    awk '
+      /^[[:space:]]*experimental-features[[:space:]]*=/ {
+        print "experimental-features = nix-command flakes"
+        next
+      }
+      { print }
+    ' "$conf" >"$tmp"
+    mv "$tmp" "$conf"
+  else
+    printf '\nexperimental-features = nix-command flakes\n' >>"$conf"
+  fi
+}
+
+nix_cmd() {
+  nix --extra-experimental-features "nix-command flakes" "$@"
+}
+
+profile_has_dotfiles() {
+  local list
+  # A missing profile is a first-time install, not an error.
+  list="$(nix_cmd profile list 2>/dev/null || true)"
+  printf '%s\n' "$list" | grep -q 'dotfiles'
+}
+
+# Cap parallel builds so a 4 vCPU / 16 GiB worker does not OOM on neovim/tmux.
+job_count() {
+  local jobs
+  jobs="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 2)"
+  case "$jobs" in
+    ''|*[!0-9]*) jobs=2 ;;
+  esac
+  if [ "$jobs" -gt 2 ]; then
+    jobs=2
+  fi
+  if [ "$jobs" -lt 1 ]; then
+    jobs=1
+  fi
+  printf '%s\n' "$jobs"
+}
+
+ensure_shell_source() {
+  local file="$1"
+  local line="[ -f $(printf '%q' "$SCRIPT_DIR/bashrc") ] && . $(printf '%q' "$SCRIPT_DIR/bashrc")"
+  touch "$file"
+  if grep -qxF "$line" "$file"; then
+    return 0
+  fi
+  printf '\n%s\n' "$line" >>"$file"
+}
+
+link_config() {
+  local src="$1"
+  local dest="$2"
+  mkdir -p "$(dirname "$dest")"
+  if [ -L "$dest" ]; then
+    ln -sfn "$src" "$dest"
+    return 0
+  fi
+  if [ -e "$dest" ]; then
+    local bak="${dest}.bak.$(date +%Y%m%d%H%M%S)"
+    mv "$dest" "$bak"
+    log "Backed up $dest to $bak"
+  fi
+  ln -s "$src" "$dest"
+}
+
+load_nix_env
+if ! command -v nix >/dev/null 2>&1; then
+  if [ "$(uname -s)" != "Linux" ]; then
+    echo "nix is not on PATH. Install Nix, then re-run ./setup." >&2
+    exit 1
+  fi
+  install_nix
+  load_nix_env
+fi
+
+if ! command -v nix >/dev/null 2>&1; then
+  echo "nix is still not on PATH after installation." >&2
+  exit 1
+fi
+
+ensure_nix_group
+load_nix_env
+ensure_nix_conf
+
+if ! printf '%s\n' "${NIX_CONFIG:-}" | grep -q 'experimental-features'; then
+  export NIX_CONFIG="experimental-features = nix-command flakes${NIX_CONFIG:+$'\n'$NIX_CONFIG}"
+fi
+
+log "Sourcing bashrc from $SCRIPT_DIR"
+ensure_shell_source "$HOME/.bashrc"
+ensure_shell_source "$HOME/.bash_profile"
+
+# zsh -lc is a login shell and does not read ~/.zshrc. Put Nix on PATH here
+# so login zsh can see the profile before the interactive rc runs.
+ensure_zprofile() {
+  local file="$HOME/.zprofile"
+  local marker="# dotfiles nix"
+  touch "$file"
+  if grep -qF "$marker" "$file"; then
+    return 0
+  fi
+  cat >>"$file" <<'EOF'
+
+# dotfiles nix
+if [ -e /etc/profile.d/nix.sh ]; then . /etc/profile.d/nix.sh; fi
+if [ -e "$HOME/.nix-profile/etc/profile.d/nix.sh" ]; then . "$HOME/.nix-profile/etc/profile.d/nix.sh"; fi
+EOF
+}
+ensure_zprofile
+
+JOBS="$(job_count)"
+log "Installing dotfiles Nix profile (max-jobs=$JOBS cores=$JOBS)"
+if profile_has_dotfiles; then
+  nix_cmd profile upgrade -L -j "$JOBS" --cores "$JOBS" 'dotfiles'
+else
+  nix_cmd profile add -L -j "$JOBS" --cores "$JOBS" "path:${SCRIPT_DIR}#dotfiles"
+fi
+
+log "Linking shell and editor config"
+link_config "$SCRIPT_DIR/.zshrc" "$HOME/.zshrc"
+link_config "$SCRIPT_DIR/.gitconfig" "$HOME/.gitconfig"
+link_config "$SCRIPT_DIR/nvim" "$HOME/.config/nvim"
+
+log "dotfiles setup complete"

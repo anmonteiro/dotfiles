@@ -2,7 +2,7 @@
 # export PATH=$HOME/bin:/usr/local/bin:$PATH
 
 # Path to your oh-my-zsh installation.
-# export ZSH=/Users/anmonteiro/.nix-profile/share/oh-my-zsh
+# export ZSH=$HOME/.nix-profile/share/oh-my-zsh
 
 # Keep oh-my-zsh for plugins/completions, but own the prompt locally so we
 # don't pay agnoster's prompt-time git/vcs_info cost on every redraw.
@@ -688,7 +688,7 @@ mov2gif() {
 }
 
 # opam configuration
-# test -r /Users/anmonteiro/.opam/opam-init/init.zsh && . /Users/anmonteiro/.opam/opam-init/init.zsh > /dev/null 2> /dev/null || true
+# test -r "$HOME/.opam/opam-init/init.zsh" && . "$HOME/.opam/opam-init/init.zsh" > /dev/null 2> /dev/null || true
 
 # checkout a pull request locally
 ppr() {

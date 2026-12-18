@@ -48,11 +48,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1797558129,
-        "narHash": "sha256-3BIzKpfNbM5Yv8Uz+LxrJ5pRBCEbLRj4AaUm1ab6H5E=",
+        "lastModified": 1797616651,
+        "narHash": "sha256-68zY4d5rimAqDYtC6kmbQ/tPqgGs/PHEqll0GeSUqUQ=",
         "owner": "anmonteiro",
         "repo": "fff-cli",
-        "rev": "aa3a59c3115859a6f78e7f8bfe22c7f32b738950",
+        "rev": "80080c153fa4504559a8783e98ad21a5f9334ff1",
         "type": "github"
       },
       "original": {
