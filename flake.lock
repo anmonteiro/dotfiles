@@ -27,11 +27,11 @@
         "zig-overlay": "zig-overlay"
       },
       "locked": {
-        "lastModified": 1795398129,
-        "narHash": "sha256-BiVU4jeckH4MM/j3w+aA5IQ1DQoV35STOHnmkfKDw5s=",
+        "lastModified": 1797308186,
+        "narHash": "sha256-DPC7Ou+GlRE2wndMFRezV/u3Hh5LfbGzaqY0wlJplw4=",
         "owner": "dmtrKovalenko",
         "repo": "fff.nvim",
-        "rev": "eb584015bb6bb77a3f93e84520a8e47379ab8435",
+        "rev": "3a8d621eaaa938c72724d9b9c280cf9bbb749c0b",
         "type": "github"
       },
       "original": {
@@ -48,11 +48,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1795925821,
-        "narHash": "sha256-KUMa+RrJf3Ji7qKDH1ztO5NRaSbpdgKH9/adFimGUXk=",
+        "lastModified": 1797558129,
+        "narHash": "sha256-3BIzKpfNbM5Yv8Uz+LxrJ5pRBCEbLRj4AaUm1ab6H5E=",
         "owner": "anmonteiro",
         "repo": "fff-cli",
-        "rev": "1d0263aa55be45ad79c8c8d42f0ba23e1dc1173b",
+        "rev": "aa3a59c3115859a6f78e7f8bfe22c7f32b738950",
         "type": "github"
       },
       "original": {
