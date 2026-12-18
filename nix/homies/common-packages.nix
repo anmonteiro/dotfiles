@@ -33,13 +33,38 @@ let
       ''
     ];
   });
-  neovimWithPython = pkgs.wrapNeovim neovimUnwrappedNoChecks {
+  neovimWrapped = pkgs.wrapNeovim neovimUnwrappedNoChecks {
     withPython3 = true;
     extraPython3Packages =
       ps: with ps; [
         pynvim
       ];
   };
+  # nixpkgs' Linux wrapper deletes share/applications/nvim.desktop. Neovim
+  # master installs org.neovim.nvim.desktop instead, so the unconditional rm
+  # fails the build. Rewrite whichever file this source actually ships.
+  neovimWithPython = neovimWrapped.overrideAttrs (old: {
+    postBuild =
+      let
+        desktopRewrite = ''
+          rm $out/share/applications/nvim.desktop
+          substitute ${neovimUnwrappedNoChecks}/share/applications/nvim.desktop $out/share/applications/nvim.desktop \
+            --replace-warn 'Name=Neovim' 'Name=Neovim wrapper'
+        '';
+        desktopRewriteFixed = ''
+          if [ -e ${neovimUnwrappedNoChecks}/share/applications/nvim.desktop ]; then
+            rm -f $out/share/applications/nvim.desktop
+            substitute ${neovimUnwrappedNoChecks}/share/applications/nvim.desktop $out/share/applications/nvim.desktop \
+              --replace-warn 'Name=Neovim' 'Name=Neovim wrapper'
+          elif [ -e ${neovimUnwrappedNoChecks}/share/applications/org.neovim.nvim.desktop ]; then
+            rm -f $out/share/applications/org.neovim.nvim.desktop
+            substitute ${neovimUnwrappedNoChecks}/share/applications/org.neovim.nvim.desktop $out/share/applications/org.neovim.nvim.desktop \
+              --replace-warn 'Name=Neovim' 'Name=Neovim wrapper'
+          fi
+        '';
+      in
+      lib.replaceStrings [ desktopRewrite ] [ desktopRewriteFixed ] (old.postBuild or "");
+  });
   zshForProfile =
     if stdenv.hostPlatform.isDarwin then
       # zsh 5.9 regenerated with Autoconf 2.73 tries C23 on Darwin, which hangs
