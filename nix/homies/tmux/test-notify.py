@@ -71,10 +71,15 @@ def main():
         client = None
 
         def tmux(*arguments):
-            return subprocess.run(
+            result = subprocess.run(
                 [args.tmux, "-S", socket, "-f", str(config), *arguments],
-                env=env, check=True, capture_output=True, text=True, timeout=5,
-            ).stdout.strip()
+                env=env, check=False, capture_output=True, text=True, timeout=5,
+            )
+            if result.returncode != 0:
+                raise subprocess.CalledProcessError(
+                    result.returncode, result.args, result.stdout, result.stderr
+                )
+            return result.stdout.strip()
 
         def new_session(name):
             return tmux(
@@ -183,6 +188,12 @@ def main():
                 client.wait(timeout=5)
 
             tmux("kill-server")
+            # kill-server can return before the socket is gone; wait so the
+            # restarted session does not race the dying server.
+            wait_for(lambda: subprocess.run(
+                [args.tmux, "-S", socket, "list-sessions"],
+                env=env, capture_output=True, text=True, timeout=5,
+            ).returncode != 0)
             new_first = new_session("restarted")
             assert new_first == first
             new_second = tmux("split-window", "-t", new_first,
