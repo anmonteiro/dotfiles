@@ -1,7 +1,7 @@
 {
   description = "Piaf Nix Flake";
 
-  # Same public cache as this machine's nix.conf, nix-overlays, and fff-cli.
+  # Same public cache as this machine's nix.conf and nix-overlays.
   nixConfig = {
     extra-substituters = "https://anmonteiro.nix-cache.workers.dev";
     extra-trusted-public-keys = "ocaml.nix-cache.com-1:/xI2h2+56rwFfKyyFVbkJSeGqSIYMC/Je+7XXqGKDIY=";
@@ -14,11 +14,6 @@
       url = "github:neovim/neovim/master";
       flake = false;
     };
-    fff-cli = {
-      url = "github:anmonteiro/fff-cli";
-      inputs.nixpkgs.follows = "nixpkgs";
-      inputs.fff.inputs.nixpkgs.follows = "nixpkgs/nixpkgs";
-    };
   };
   outputs =
     {
@@ -26,7 +21,6 @@
       nixpkgs,
       nixos-hardware,
       neovim-src,
-      fff-cli,
     }:
     let
       forAllSystems =
@@ -37,9 +31,9 @@
             pkgs = nixpkgs.legacyPackages.${system}.extend (
               self: super: {
                 neovim-src = neovim-src;
-                fff = fff-cli.packages.${system}.fff-nvim;
-                fff-cli = fff-cli.packages.${system}.default;
-                fff-mcp = fff-cli.packages.${system}.fff-mcp;
+                # Overlay exposes the Neovim plugin as fff-nvim; pkgs.fff is a
+                # different package (fff-2.2). Keep the profile attr as `fff`.
+                fff = super.fff-nvim;
               }
             );
           in
