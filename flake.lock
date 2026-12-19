@@ -17,9 +17,29 @@
         "type": "github"
       }
     },
-    "nixos-hardware": {
+    "nix-overlays": {
       "inputs": {
         "nixpkgs": "nixpkgs"
+      },
+      "locked": {
+        "lastModified": 1797628654,
+        "narHash": "sha256-p+G93kWWjmuJZR8xrNeTZtIhQkQ3ddeTf4MfHMN2VTU=",
+        "owner": "anmonteiro",
+        "repo": "nix-overlays",
+        "rev": "3af4e7cd9a818859d30f051daed4a0bda0575cce",
+        "type": "github"
+      },
+      "original": {
+        "owner": "anmonteiro",
+        "repo": "nix-overlays",
+        "type": "github"
+      }
+    },
+    "nixos-hardware": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
       },
       "locked": {
         "lastModified": 1796859093,
@@ -36,37 +56,6 @@
       }
     },
     "nixpkgs": {
-      "locked": {
-        "lastModified": 1789546076,
-        "narHash": "sha256-vWkSk5bbfTqdtMoSgD9FshACO8JCvXTFi+3cqEp0mH0=",
-        "rev": "b1b875982b17dabde9b4a37f3e229e74913e6db3",
-        "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/unstable/nixos-26.11pre1074753.b1b875982b17/nixexprs.tar.xz"
-      },
-      "original": {
-        "type": "tarball",
-        "url": "https://channels.nixos.org/nixos-unstable/nixexprs.tar.xz"
-      }
-    },
-    "nixpkgs_2": {
-      "inputs": {
-        "nixpkgs": "nixpkgs_3"
-      },
-      "locked": {
-        "lastModified": 1797628654,
-        "narHash": "sha256-p+G93kWWjmuJZR8xrNeTZtIhQkQ3ddeTf4MfHMN2VTU=",
-        "owner": "anmonteiro",
-        "repo": "nix-overlays",
-        "rev": "3af4e7cd9a818859d30f051daed4a0bda0575cce",
-        "type": "github"
-      },
-      "original": {
-        "owner": "anmonteiro",
-        "repo": "nix-overlays",
-        "type": "github"
-      }
-    },
-    "nixpkgs_3": {
       "locked": {
         "lastModified": 1797573681,
         "narHash": "sha256-1QkglwJGirVwQPpnfA7wUu94YxgSuf2DrDp+mCcZ+YM=",
@@ -85,8 +74,12 @@
     "root": {
       "inputs": {
         "neovim-src": "neovim-src",
+        "nix-overlays": "nix-overlays",
         "nixos-hardware": "nixos-hardware",
-        "nixpkgs": "nixpkgs_2"
+        "nixpkgs": [
+          "nix-overlays",
+          "nixpkgs"
+        ]
       }
     }
   },

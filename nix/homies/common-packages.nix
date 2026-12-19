@@ -6,13 +6,15 @@
 }:
 
 let
-  # Kitty with a custom kitty.conf baked in. The Darwin codesign hook is not
-  # in scope on Linux; passing it only on Darwin avoids evaluating pkgs.darwin.
-  kitty = callPackage ./kitty (
-    lib.optionalAttrs stdenv.hostPlatform.isDarwin {
-      inherit (pkgs.darwin) autoSignDarwinBinariesHook;
-    }
-  );
+  # Kitty is a GUI terminal. Keep it off headless Linux profiles so those
+  # machines do not build or fetch kitty and its Mesa/Wayland/X11 closure.
+  kitty =
+    if stdenv.hostPlatform.isDarwin then
+      callPackage ./kitty {
+        inherit (pkgs.darwin) autoSignDarwinBinariesHook;
+      }
+    else
+      null;
 
   # Tmux with a custom tmux.conf baked in. terminal-notifier is Darwin-only.
   tmux = callPackage ./tmux {
@@ -120,8 +122,8 @@ with pkgs;
 ]
 ++ lib.optionals stdenv.hostPlatform.isDarwin [
   terminal-notifier
+  kitty
 ]
 ++ [
-  kitty
   tmux
 ]

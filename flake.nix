@@ -8,8 +8,14 @@
   };
 
   inputs = {
-    nixpkgs.url = "github:anmonteiro/nix-overlays";
-    nixos-hardware.url = "github:NixOS/nixos-hardware";
+    nix-overlays.url = "github:anmonteiro/nix-overlays";
+    # Keep the nixpkgs pin identical to nix-overlays so cache.nixos.org
+    # can serve the overlay's base packages.
+    nixpkgs.follows = "nix-overlays/nixpkgs";
+    nixos-hardware = {
+      url = "github:NixOS/nixos-hardware";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
     neovim-src = {
       url = "github:neovim/neovim/master";
       flake = false;
@@ -18,6 +24,7 @@
   outputs =
     {
       self,
+      nix-overlays,
       nixpkgs,
       nixos-hardware,
       neovim-src,
@@ -25,10 +32,10 @@
     let
       forAllSystems =
         f:
-        nixpkgs.lib.genAttrs nixpkgs.lib.systems.flakeExposed (
+        nix-overlays.lib.genAttrs nix-overlays.lib.systems.flakeExposed (
           system:
           let
-            pkgs = nixpkgs.legacyPackages.${system}.extend (
+            pkgs = nix-overlays.legacyPackages.${system}.extend (
               self: super: {
                 neovim-src = neovim-src;
                 # Overlay exposes the Neovim plugin as fff-nvim; pkgs.fff is a
@@ -56,7 +63,7 @@
       });
       nixosConfigurations = import ./nix/nixos-configurations.nix {
         inherit nixos-hardware;
-        nixosSystem = nixpkgs.lib.nixosSystem;
+        nixosSystem = nix-overlays.lib.nixosSystem;
         pkgs = legacyPackages."${system}";
       };
     };
