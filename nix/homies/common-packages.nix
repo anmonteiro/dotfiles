@@ -88,7 +88,7 @@ with pkgs;
   eza
   ffmpeg
   git
-  (callPackage ./git-cow { })
+  git-cow
   gh
   glow
   gnupg

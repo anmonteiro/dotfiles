@@ -22,11 +22,11 @@
         "nixpkgs": "nixpkgs"
       },
       "locked": {
-        "lastModified": 1797628654,
-        "narHash": "sha256-p+G93kWWjmuJZR8xrNeTZtIhQkQ3ddeTf4MfHMN2VTU=",
+        "lastModified": 1797647587,
+        "narHash": "sha256-JfA5OebC4m0LqKk9mT8maibyh+5YKAV7SPNFJSwQNDI=",
         "owner": "anmonteiro",
         "repo": "nix-overlays",
-        "rev": "3af4e7cd9a818859d30f051daed4a0bda0575cce",
+        "rev": "1e8182acb8775604d9152a699a93fb85c15c2543",
         "type": "github"
       },
       "original": {

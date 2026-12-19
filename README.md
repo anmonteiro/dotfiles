@@ -33,16 +33,10 @@ The source and worktree must be on the same volume. Build caches are cloned
 alongside tracked files; existing worktrees are not converted. Repositories with
 submodules fall back to ordinary Git worktrees.
 
-The git-cow release is pinned in `nix/homies/git-cow/default.nix`; `nix flake
-update` does not update it. From this repository, update to the latest stable
-GitHub release, refresh its source and Cargo hashes, and build it with:
-
-```zsh
-nix run -L .#nix-update -- --flake --use-github-releases --build git-cow
-```
-
-Then run the profile upgrade and cleanup commands above to install it. Release
-updates are manual; no scheduled updater is configured.
+The git-cow release is packaged in `nix-overlays` and exposed as
+`legacyPackages.<system>.git-cow`. Update that overlay package, then bump the
+`nix-overlays` flake input here and run the profile upgrade and cleanup
+commands above to install it.
 
 ## Symlinking to dotfiles
 
