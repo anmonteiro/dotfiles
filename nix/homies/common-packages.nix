@@ -67,6 +67,13 @@ let
       in
       lib.replaceStrings [ desktopRewrite ] [ desktopRewriteFixed ] (old.postBuild or "");
   });
+  # LLVM 22 added a VFS argument before the environment variable in
+  # ParseCommandLineOptions. nixd 2.9.4 still uses the old signature.
+  nixdForProfile =
+    if pkgs.nixd.version == "2.9.4" && lib.versionAtLeast pkgs.llvmPackages.llvm.version "22" then
+      pkgs.nixd.override { llvmPackages = pkgs.llvmPackages_21; }
+    else
+      pkgs.nixd;
   zshForProfile =
     if stdenv.hostPlatform.isDarwin then
       # zsh 5.9 regenerated with Autoconf 2.73 tries C23 on Darwin, which hangs
@@ -94,7 +101,7 @@ with pkgs;
   gnupg
   htop
   jq
-  nixd
+  nixdForProfile
   nixfmt
   neovimWithPython
   nix-zsh-completions

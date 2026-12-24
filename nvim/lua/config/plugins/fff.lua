@@ -64,17 +64,14 @@ local function fff_preview_size(columns, lines)
   return 0.5
 end
 
+-- Load the profile's Lua code with its matching native library. Without Nix,
+-- lazy.nvim can still use the pinned Git checkout.
+local nix_fff = vim.uv.fs_realpath(vim.fn.expand("~/.nix-profile/lua/fff.lua"))
+
 return {
   {
     "dmtrKovalenko/fff.nvim",
-    init = function()
-      local target_dir = vim.fn.expand("$HOME/.nix-profile/target")
-      local extension = vim.uv.os_uname().sysname == "Darwin" and "dylib" or "so"
-      local backend = target_dir .. "/release/libfff_nvim." .. extension
-      if vim.uv.fs_stat(backend) then
-        vim.env.CARGO_TARGET_DIR = target_dir
-      end
-    end,
+    dir = nix_fff and vim.fn.fnamemodify(nix_fff, ":h:h"),
     opts = { -- (optional)
       debug = {
         enabled = false, -- we expect your collaboration at least during the beta
