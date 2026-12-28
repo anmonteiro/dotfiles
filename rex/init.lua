@@ -8,6 +8,7 @@ local function bind(key, action, args)
 end
 
 require("tmux").setup()
+require("floating").setup()
 
 -- Press Ctrl+A twice to send Ctrl+A to the terminal.
 bind("ctrl+a", "pane.send_key", { key = "ctrl+a" })
@@ -39,6 +40,8 @@ bind("p", "client.tab.previous")
 bind("l", "tmux_last_tab")
 bind("'", "tmux_goto_tab")
 bind(".", "tmux_move_tab")
+bind("tab", "tmux_choose_tab")
+bind("shift+tab", "session.switch")
 bind("w", "pane.go_to")
 bind(",", "client.tab.rename")
 bind("shift+7", "client.tab.close") -- &
@@ -57,6 +60,7 @@ rex.bind("copy/y", "pane.copy")
 rex.bind("copy/space", "pane.copy_mode.select", { mode = "char" })
 rex.bind("copy/ctrl+c", "pane.copy_mode.exit")
 rex.bind("copy/ctrl+j", "pane.copy_mode.yank")
+rex.bind("copy/shift+;", "tmux_copy_goto") -- :
 rex.bind("copy/backspace", "pane.copy_mode.move", { to = "left" })
 rex.bind("copy/ctrl+h", "pane.copy_mode.move", { to = "left" })
 rex.bind("copy/shift+j", "pane.copy_mode.move", { to = "scroll_down" })
@@ -81,11 +85,22 @@ bind(";", "tmux_last_pane")
 bind("shift+[", "tmux_swap_pane", { direction = "previous" }) -- {
 bind("shift+]", "tmux_swap_pane", { direction = "next" }) -- }
 bind("q", "tmux_choose_pane")
+bind("m", "tmux_mark_pane")
+bind("shift+m", "tmux_mark_pane", { clear = true })
+bind("shift+,", "tmux_menu", { target = "tab" }) -- <
+bind("shift+.", "tmux_menu", { target = "pane" }) -- >
+bind("i", "tmux_status")
+bind("t", "tmux_status")
 bind("shift+t", "pane.rename")
 bind("shift+2", "pane.float") -- @
 bind("shift+8", "pane.new_floating") -- *
+bind("g", "client.mode.enter", { name = "move", once = true })
 bind("shift+1", "pane.move_to_new_tab") -- !
 bind("shift+e", "pane.balance")
+bind("space", "tmux_next_layout")
+for _, preset in ipairs(require("layouts").presets) do
+  bind("alt+" .. preset.key, "tmux_select_layout", { layout = preset.name })
+end
 
 -- Preserve Vim's own Alt+H/J/K/L split navigation when Vim is focused.
 local focus_pane = require("navigation").focus
@@ -177,6 +192,9 @@ require("codex").setup()
 bind("f", "find_codex_session")
 bind("s", "session.switch")
 bind("ctrl+j", "session.switch")
+-- Close the viewing window or hide the app, leaving server sessions running.
+bind("d", "client.window.close")
+bind("ctrl+z", "client.visibility.toggle")
 bind("shift+9", "session.previous") -- (
 bind("shift+0", "session.next") -- )
 bind("shift+4", "session.rename") -- $

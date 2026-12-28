@@ -1,26 +1,72 @@
 local M = {}
+local layouts = require("layouts")
+local menus = require("menus")
 
 local function active_window()
   local view = assert(rex.session.view {})
-  for _, window in ipairs(view.windows or {}) do
-    if window.window_id == view.active_window_id then return window end
+  for index, window in ipairs(view.windows or {}) do
+    if window.window_id == view.active_window_id then return window, index, view end
   end
 end
 
-local function focused_panes()
+function M.focused_layer()
   local window = active_window()
   if not window then return end
   for _, layer in ipairs(window.layers or {}) do
     local panes = layer.blocks or {}
     for index, pane in ipairs(panes) do
       if pane.block_id == window.focused_block_id then
-        return panes, index, window
+        return layer, index, window
       end
     end
   end
 end
 
+local function goto_tab(session_id, window_id)
+  assert(rex.session.focus_window { window_id = window_id })
+  rex.client.queue("session.select", { session_id = session_id, window_id = window_id })
+end
+
+local function pane_items(window)
+  local items, current = {}
+  for _, layer in ipairs(window.layers or {}) do
+    for _, pane in ipairs(layer.blocks or {}) do
+      local item = {
+        id = pane.block_id,
+        title = (#items + 1) .. ": " .. (pane.label or "Pane"),
+        detail = pane.block_id == menus.marked and "Marked" or nil,
+      }
+      if pane.block_id == window.focused_block_id then
+        item.subtitle = "Current pane"
+        current = item
+      end
+      items[#items + 1] = item
+    end
+  end
+  return items, current
+end
+
 function M.setup()
+  menus.setup()
+
+  local function arrange(_, args)
+    local layer, _, window = M.focused_layer()
+    if not layer or #layer.blocks < 2 then return end
+    layouts.apply(window, layer, args.layout)
+  end
+
+  rex.action {
+    name = "tmux_next_layout",
+    title = "Next Pane Layout",
+    run = arrange,
+  }
+  rex.action {
+    name = "tmux_select_layout",
+    title = "Select Pane Layout",
+    args = { layout = "string" },
+    run = arrange,
+  }
+
   rex.action {
     name = "tmux_last_pane",
     title = "Go to Last Pane in Tab",
@@ -39,8 +85,9 @@ function M.setup()
     description = "Rotate panes while keeping focus at the same position.",
     args = { reverse = "boolean?" },
     run = function(_, args)
-      local panes, index = focused_panes()
-      if not panes or #panes < 2 then return end
+      local layer, index = M.focused_layer()
+      if not layer or #layer.blocks < 2 then return end
+      local panes = layer.blocks
       local pivot = args.reverse and #panes or 1
       -- Move an end pane through the others without changing split sizes.
       for offset = 1, #panes - 1 do
@@ -64,8 +111,9 @@ function M.setup()
     run = function(_, args)
       assert(args.direction == "previous" or args.direction == "next",
         "direction must be previous or next")
-      local panes, index, window = focused_panes()
-      if not panes or #panes < 2 then return end
+      local layer, index, window = M.focused_layer()
+      if not layer or #layer.blocks < 2 then return end
+      local panes = layer.blocks
       if window.zoomed_block_id then
         assert(rex.session.zoom_block { window_id = window.window_id, zoom = false })
       end
@@ -84,21 +132,45 @@ function M.setup()
     run = function()
       local window = active_window()
       if not window then return end
-      local items = {}
-      for _, layer in ipairs(window.layers or {}) do
-        for _, pane in ipairs(layer.blocks or {}) do
-          items[#items + 1] = {
-            id = pane.block_id,
-            title = tostring(#items + 1) .. ": " .. (pane.label or "Pane"),
-            subtitle = pane.block_id == window.focused_block_id and "Current pane" or nil,
-          }
-        end
-      end
+      local items = pane_items(window)
       if #items == 0 then return end
       local selected = rex.ui.pick { title = "Choose Pane", items = items }
       if selected then
         assert(rex.session.focus_block { block_id = selected })
       end
+    end,
+  }
+
+  rex.action {
+    name = "tmux_choose_tab",
+    title = "Choose Tab in Session",
+    run = function(ctx)
+      local view = assert(rex.session.view {})
+      local items = {}
+      for index, window in ipairs(view.windows or {}) do
+        items[index] = {
+          id = window.window_id,
+          title = index .. ": " .. (window.label or "Tab"),
+          subtitle = window.window_id == view.active_window_id and "Current tab" or nil,
+        }
+      end
+      if #items == 0 then return end
+      local selected = rex.ui.pick { title = "Choose Tab", items = items }
+      if selected then goto_tab(ctx.session_id, selected) end
+    end,
+  }
+
+  rex.action {
+    name = "tmux_status",
+    title = "Show Time and Pane Information",
+    run = function()
+      local window, index, view = active_window()
+      if not window then return end
+      local _, current = pane_items(window)
+      if not current then return end
+      current.subtitle = "Pane " .. current.title
+      current.title = string.format("%s · %d: %s", view.label, index, window.label)
+      rex.ui.pick { title = os.date("%H:%M:%S · %A, %d %B %Y"), items = { current } }
     end,
   }
 
@@ -122,10 +194,7 @@ function M.setup()
         assert(index and index % 1 == 0 and index >= 1 and index <= #windows,
           "Enter a tab number between 1 and " .. #windows .. ".")
         if operation == "goto" then
-          assert(rex.session.focus_window { window_id = windows[index].window_id })
-          rex.client.queue("session.select", {
-            session_id = ctx.session_id, window_id = windows[index].window_id,
-          })
+          goto_tab(ctx.session_id, windows[index].window_id)
         else
           local current
           for position, window in ipairs(windows) do
@@ -157,7 +226,8 @@ function M.setup()
           id = tostring(index),
           title = (binding.mode and binding.mode .. ": " or "") ..
             table.concat(binding.keys, " "),
-          subtitle = titles[binding.action] or binding.action:gsub("^client%.", "")
+          subtitle = (binding.args and binding.args.layout) or
+            titles[binding.action] or binding.action:gsub("^client%.", "")
             :gsub("[._]", " "),
         }
       end
@@ -172,6 +242,24 @@ function M.setup()
     run = function()
       rex.client.queue("pane.copy_mode.enter")
       rex.client.queue("pane.copy_mode.move", { to = "page_up" })
+    end,
+  }
+
+  rex.action {
+    name = "tmux_copy_goto",
+    title = "Go to Scrollback Line",
+    args = { line = "integer?" },
+    run = function(_, args)
+      local line = args.line or rex.ui.input {
+        title = "Go to Scrollback Line", placeholder = "Lines from the bottom (0 for latest)",
+      }
+      if line == nil then return end
+      local count = tonumber(line)
+      assert(count and count >= 0 and count % 1 == 0, "Enter a nonnegative line number.")
+      rex.client.queue("pane.copy_mode.move", { to = "history_bottom" })
+      if count > 0 then
+        rex.client.queue("pane.copy_mode.move", { to = "scroll_up", count = count })
+      end
     end,
   }
 end
