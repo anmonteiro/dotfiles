@@ -22,11 +22,14 @@ function M.footer_id(text)
   for index = #lines, math.max(1, #lines - 2), -1 do
     local line = lines[index]
     if line:match("^  %S") and line:find(" · Context ", 1, true) then
-      local id = line:match(" · ([%x%-]+)%s*$")
-      if id and M.normalize_id(id) then return id:lower(), false end
-      local prefix = line:match(" · ([%x%-]+)…%s*$")
-      if prefix and #prefix >= 8 and #prefix < 36 then
-        return prefix:lower(), true
+      -- The agent label or warnings can follow the session ID.
+      for item in line:gmatch(" · (%S+)") do
+        local id = M.normalize_id(item)
+        if id then return id, false end
+        local prefix = item:match("^([%x%-]+)…$")
+        if prefix and #prefix >= 8 and #prefix < 36 then
+          return prefix:lower(), true
+        end
       end
     end
   end
@@ -67,7 +70,7 @@ local function read_id(pane)
 end
 
 local function unique_local_id(prefix)
-  -- Codex shortens the last status-line item in narrow panes. Resolve that
+  -- Codex can shorten the session ID in narrow panes. Resolve that
   -- prefix only when its local thread index contains exactly one matching ID.
   -- prefix comes from footer_id's hex/hyphen pattern, never raw user input.
   local home = os.getenv("CODEX_HOME") or (os.getenv("HOME") .. "/.codex")
